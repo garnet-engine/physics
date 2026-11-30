@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22)
+project(GarnetPhysics LANGUAGES C)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(BUILD_SHARED_LIBS OFF)
+add_subdirectory(vendor/box2d)
+add_library(garnet-physics STATIC bridge.c)
+target_link_libraries(garnet-physics PRIVATE box2d)
