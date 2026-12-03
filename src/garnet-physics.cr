@@ -1,7 +1,11 @@
 require "garnet-math/vec"
 require "garnet-jobs"
 
-@[Link(ldflags: "#{__DIR__}/../native/build/libgarnet-physics.a #{__DIR__}/../native/build/vendor/box2d/src/libbox2d.a")]
+{% if flag?(:win32) %}
+  @[Link(ldflags: "\"#{__DIR__}/../native/build/garnet-physics.lib\" \"#{__DIR__}/../native/build/box2d.lib\"")]
+{% else %}
+  @[Link(ldflags: "#{__DIR__}/../native/build/libgarnet-physics.a #{__DIR__}/../native/build/vendor/box2d/src/libbox2d.a")]
+{% end %}
 lib GarnetBox2D
   # b2EnqueueTaskCallback: (task, itemCount, minRange, taskContext, userContext) -> userTask.
   alias EnqueueTask = Void*, Int32, Int32, Void*, Void* -> Void*

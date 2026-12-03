@@ -6,7 +6,7 @@ Build its static library once before compiling a Crystal program.
 
 ```sh
 cmake -S physics/native -B physics/native/build -DCMAKE_BUILD_TYPE=Release
-cmake --build physics/native/build --parallel
+cmake --build physics/native/build --config Release --parallel
 ```
 
 ```crystal
