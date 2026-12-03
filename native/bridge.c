@@ -79,6 +79,93 @@ uint64_t gp_distance_joint(uint32_t world, uint64_t a, uint64_t b, float ax, flo
     definition.length = length;
     return b2StoreJointId(b2CreateDistanceJoint(b2LoadWorldId(world), &definition));
 }
+uint64_t gp_revolute_joint(uint32_t world, uint64_t a, uint64_t b, float ax, float ay, float bx, float by,
+                           bool enable_limit, float lower_angle, float upper_angle,
+                           bool enable_motor, float max_motor_torque, float motor_speed, bool collide_connected) {
+    b2RevoluteJointDef definition = b2DefaultRevoluteJointDef();
+    definition.bodyIdA = b2LoadBodyId(a);
+    definition.bodyIdB = b2LoadBodyId(b);
+    definition.localAnchorA = (b2Vec2){ax, ay};
+    definition.localAnchorB = (b2Vec2){bx, by};
+    definition.enableLimit = enable_limit;
+    definition.lowerAngle = lower_angle;
+    definition.upperAngle = upper_angle;
+    definition.enableMotor = enable_motor;
+    definition.maxMotorTorque = max_motor_torque;
+    definition.motorSpeed = motor_speed;
+    definition.collideConnected = collide_connected;
+    return b2StoreJointId(b2CreateRevoluteJoint(b2LoadWorldId(world), &definition));
+}
+uint64_t gp_prismatic_joint(uint32_t world, uint64_t a, uint64_t b, float ax, float ay, float bx, float by,
+                            float axis_x, float axis_y, bool enable_limit, float lower_translation,
+                            float upper_translation, bool enable_motor, float max_motor_force,
+                            float motor_speed, bool collide_connected) {
+    b2PrismaticJointDef definition = b2DefaultPrismaticJointDef();
+    definition.bodyIdA = b2LoadBodyId(a);
+    definition.bodyIdB = b2LoadBodyId(b);
+    definition.localAnchorA = (b2Vec2){ax, ay};
+    definition.localAnchorB = (b2Vec2){bx, by};
+    definition.localAxisA = b2Normalize((b2Vec2){axis_x, axis_y});
+    definition.enableLimit = enable_limit;
+    definition.lowerTranslation = lower_translation;
+    definition.upperTranslation = upper_translation;
+    definition.enableMotor = enable_motor;
+    definition.maxMotorForce = max_motor_force;
+    definition.motorSpeed = motor_speed;
+    definition.collideConnected = collide_connected;
+    return b2StoreJointId(b2CreatePrismaticJoint(b2LoadWorldId(world), &definition));
+}
+uint64_t gp_weld_joint(uint32_t world, uint64_t a, uint64_t b, float ax, float ay, float bx, float by,
+                       float linear_hertz, float angular_hertz, float linear_damping, float angular_damping,
+                       bool collide_connected) {
+    b2WeldJointDef definition = b2DefaultWeldJointDef();
+    definition.bodyIdA = b2LoadBodyId(a);
+    definition.bodyIdB = b2LoadBodyId(b);
+    definition.localAnchorA = (b2Vec2){ax, ay};
+    definition.localAnchorB = (b2Vec2){bx, by};
+    definition.linearHertz = linear_hertz;
+    definition.angularHertz = angular_hertz;
+    definition.linearDampingRatio = linear_damping;
+    definition.angularDampingRatio = angular_damping;
+    definition.collideConnected = collide_connected;
+    return b2StoreJointId(b2CreateWeldJoint(b2LoadWorldId(world), &definition));
+}
+uint64_t gp_wheel_joint(uint32_t world, uint64_t a, uint64_t b, float ax, float ay, float bx, float by,
+                        float axis_x, float axis_y, bool enable_spring, float hertz, float damping,
+                        bool enable_limit, float lower_translation, float upper_translation,
+                        bool enable_motor, float max_motor_torque, float motor_speed, bool collide_connected) {
+    b2WheelJointDef definition = b2DefaultWheelJointDef();
+    definition.bodyIdA = b2LoadBodyId(a);
+    definition.bodyIdB = b2LoadBodyId(b);
+    definition.localAnchorA = (b2Vec2){ax, ay};
+    definition.localAnchorB = (b2Vec2){bx, by};
+    definition.localAxisA = b2Normalize((b2Vec2){axis_x, axis_y});
+    definition.enableSpring = enable_spring;
+    definition.hertz = hertz;
+    definition.dampingRatio = damping;
+    definition.enableLimit = enable_limit;
+    definition.lowerTranslation = lower_translation;
+    definition.upperTranslation = upper_translation;
+    definition.enableMotor = enable_motor;
+    definition.maxMotorTorque = max_motor_torque;
+    definition.motorSpeed = motor_speed;
+    definition.collideConnected = collide_connected;
+    return b2StoreJointId(b2CreateWheelJoint(b2LoadWorldId(world), &definition));
+}
+uint64_t gp_motor_joint(uint32_t world, uint64_t a, uint64_t b, float offset_x, float offset_y,
+                        float angular_offset, float max_force, float max_torque, float correction_factor,
+                        bool collide_connected) {
+    b2MotorJointDef definition = b2DefaultMotorJointDef();
+    definition.bodyIdA = b2LoadBodyId(a);
+    definition.bodyIdB = b2LoadBodyId(b);
+    definition.linearOffset = (b2Vec2){offset_x, offset_y};
+    definition.angularOffset = angular_offset;
+    definition.maxForce = max_force;
+    definition.maxTorque = max_torque;
+    definition.correctionFactor = correction_factor;
+    definition.collideConnected = collide_connected;
+    return b2StoreJointId(b2CreateMotorJoint(b2LoadWorldId(world), &definition));
+}
 void gp_destroy_joint(uint64_t joint) {
     b2DestroyJoint(b2LoadJointId(joint));
 }
