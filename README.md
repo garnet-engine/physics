@@ -127,3 +127,10 @@ a later body: using one raises `Physics::Error`, a `Garnet::Error`.
 See [garnet-physics-scene](../physics-scene) for the ECS plugin, which
 creates bodies from components, writes `Scene::Components::Pose` and emits
 contact and trigger events.
+
+## Joints and debug wireframes
+
+In addition to `distance_joint`, `World` exposes Box2D v3's `revolute_joint`,
+`prismatic_joint`, `weld_joint`, `wheel_joint`, and `motor_joint` (with angle/translation
+limits, suspension springs, and drive motors), plus `World#debug_drawing` returning
+world-space wireframe `DebugLine`, `DebugCircle`, and `DebugJointLine` geometry.

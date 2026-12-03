@@ -26,6 +26,23 @@ lib GarnetBox2D
   fun polygon = gp_polygon(body : UInt64, points : Float32*, count : Int32, radius : Float32, density : Float32, friction : Float32,
                            restitution : Float32, category : UInt64, mask : UInt64, sensor : Bool) : UInt64
   fun distance_joint = gp_distance_joint(world : UInt32, a : UInt64, b : UInt64, ax : Float32, ay : Float32, bx : Float32, by : Float32, length : Float32) : UInt64
+  fun revolute_joint = gp_revolute_joint(world : UInt32, a : UInt64, b : UInt64, ax : Float32, ay : Float32, bx : Float32, by : Float32,
+                                         enable_limit : Bool, lower_angle : Float32, upper_angle : Float32,
+                                         enable_motor : Bool, max_motor_torque : Float32, motor_speed : Float32, collide_connected : Bool) : UInt64
+  fun prismatic_joint = gp_prismatic_joint(world : UInt32, a : UInt64, b : UInt64, ax : Float32, ay : Float32, bx : Float32, by : Float32,
+                                           axis_x : Float32, axis_y : Float32, enable_limit : Bool, lower_translation : Float32,
+                                           upper_translation : Float32, enable_motor : Bool, max_motor_force : Float32,
+                                           motor_speed : Float32, collide_connected : Bool) : UInt64
+  fun weld_joint = gp_weld_joint(world : UInt32, a : UInt64, b : UInt64, ax : Float32, ay : Float32, bx : Float32, by : Float32,
+                                 linear_hertz : Float32, angular_hertz : Float32, linear_damping : Float32, angular_damping : Float32,
+                                 collide_connected : Bool) : UInt64
+  fun wheel_joint = gp_wheel_joint(world : UInt32, a : UInt64, b : UInt64, ax : Float32, ay : Float32, bx : Float32, by : Float32,
+                                   axis_x : Float32, axis_y : Float32, enable_spring : Bool, hertz : Float32, damping : Float32,
+                                   enable_limit : Bool, lower_translation : Float32, upper_translation : Float32,
+                                   enable_motor : Bool, max_motor_torque : Float32, motor_speed : Float32, collide_connected : Bool) : UInt64
+  fun motor_joint = gp_motor_joint(world : UInt32, a : UInt64, b : UInt64, offset_x : Float32, offset_y : Float32,
+                                   angular_offset : Float32, max_force : Float32, max_torque : Float32,
+                                   correction_factor : Float32, collide_connected : Bool) : UInt64
   fun destroy_joint = gp_destroy_joint(joint : UInt64)
   fun destroy = gp_destroy(body : UInt64)
   fun impulse = gp_impulse(body : UInt64, x : Float32, y : Float32)
@@ -400,8 +417,8 @@ module Garnet::Physics
     # Gravity pointing down in Y-down screen coordinates.
     DEFAULT_GRAVITY = Vec2.new(0_f32, 9.81_f32)
 
-    private record NativeBody, id : UInt64, shapes : Array(UInt64), kind : BodyKind
-    private record NativeJoint, id : UInt64, a : Body, b : Body
+    private record NativeBody, id : UInt64, shapes : Array(UInt64), kind : BodyKind, descriptors : Array(Shape)
+    private record NativeJoint, id : UInt64, a : Body, b : Body, anchor_a : Vec2 = Vec2.zero, anchor_b : Vec2 = Vec2.zero
     @@serial = Atomic(UInt64).new(0)
     @@live = Atomic(Int32).new(0)
     @owner = Thread.current
@@ -550,7 +567,7 @@ module Garnet::Physics
       end
       @next_body += 1
       body = Body.new(@identity, @next_body)
-      @bodies[body] = NativeBody.new(id, handles, kind)
+      @bodies[body] = NativeBody.new(id, handles, kind, shapes.to_a)
       handles.each { |shape| @shape_bodies[shape] = body }
       body
     end
@@ -595,7 +612,90 @@ module Garnet::Physics
       raise Error.new("Box2D could not create distance joint") if id == 0
       @next_joint += 1
       joint = Joint.new(@identity, @next_joint)
-      @joints[joint] = NativeJoint.new(id, first, second)
+      @joints[joint] = NativeJoint.new(id, first, second, first_anchor, second_anchor)
+      joint
+    end
+
+    # Constrains two bodies to rotate around shared local anchors (hinge), with optional angle limits and motor.
+    def revolute_joint(first : Body, second : Body, *, first_anchor = Vec2.zero, second_anchor = Vec2.zero,
+                       enable_limit : Bool = false, lower_angle : Number = 0_f32, upper_angle : Number = 0_f32,
+                       enable_motor : Bool = false, max_motor_torque : Number = 0_f32, motor_speed : Number = 0_f32,
+                       collide_connected : Bool = false) : Joint
+      unless first != second && first_anchor.finite? && second_anchor.finite?
+        raise ArgumentError.new("Invalid revolute joint")
+      end
+      id = GarnetBox2D.revolute_joint(handle, native_body(first).id, native_body(second).id,
+        first_anchor.x, first_anchor.y, second_anchor.x, second_anchor.y,
+        enable_limit, lower_angle.to_f32, upper_angle.to_f32,
+        enable_motor, max_motor_torque.to_f32, motor_speed.to_f32, collide_connected)
+      register_joint(id, first, second, first_anchor, second_anchor, "revolute")
+    end
+
+    # Constrains two bodies to slide along *axis* in *first*'s local frame, with optional limits and motor.
+    def prismatic_joint(first : Body, second : Body, axis : Vec2, *, first_anchor = Vec2.zero, second_anchor = Vec2.zero,
+                        enable_limit : Bool = false, lower_translation : Number = 0_f32, upper_translation : Number = 0_f32,
+                        enable_motor : Bool = false, max_motor_force : Number = 0_f32, motor_speed : Number = 0_f32,
+                        collide_connected : Bool = false) : Joint
+      unless first != second && first_anchor.finite? && second_anchor.finite? && axis.finite? && axis.length > 0
+        raise ArgumentError.new("Invalid prismatic joint")
+      end
+      id = GarnetBox2D.prismatic_joint(handle, native_body(first).id, native_body(second).id,
+        first_anchor.x, first_anchor.y, second_anchor.x, second_anchor.y, axis.x, axis.y,
+        enable_limit, lower_translation.to_f32, upper_translation.to_f32,
+        enable_motor, max_motor_force.to_f32, motor_speed.to_f32, collide_connected)
+      register_joint(id, first, second, first_anchor, second_anchor, "prismatic")
+    end
+
+    # Rigidly (or compliantly) welds two bodies together at their local anchors.
+    def weld_joint(first : Body, second : Body, *, first_anchor = Vec2.zero, second_anchor = Vec2.zero,
+                   linear_hertz : Number = 0_f32, angular_hertz : Number = 0_f32,
+                   linear_damping : Number = 1_f32, angular_damping : Number = 1_f32,
+                   collide_connected : Bool = false) : Joint
+      unless first != second && first_anchor.finite? && second_anchor.finite?
+        raise ArgumentError.new("Invalid weld joint")
+      end
+      id = GarnetBox2D.weld_joint(handle, native_body(first).id, native_body(second).id,
+        first_anchor.x, first_anchor.y, second_anchor.x, second_anchor.y,
+        linear_hertz.to_f32, angular_hertz.to_f32, linear_damping.to_f32, angular_damping.to_f32, collide_connected)
+      register_joint(id, first, second, first_anchor, second_anchor, "weld")
+    end
+
+    # Connects a wheel body to a chassis with suspension along *axis* and optional drive motor.
+    def wheel_joint(first : Body, second : Body, axis : Vec2 = Vec2.new(0_f32, 1_f32), *,
+                    first_anchor = Vec2.zero, second_anchor = Vec2.zero,
+                    enable_spring : Bool = true, hertz : Number = 4_f32, damping : Number = 0.7_f32,
+                    enable_limit : Bool = false, lower_translation : Number = -0.25_f32, upper_translation : Number = 0.25_f32,
+                    enable_motor : Bool = false, max_motor_torque : Number = 0_f32, motor_speed : Number = 0_f32,
+                    collide_connected : Bool = false) : Joint
+      unless first != second && first_anchor.finite? && second_anchor.finite? && axis.finite? && axis.length > 0
+        raise ArgumentError.new("Invalid wheel joint")
+      end
+      id = GarnetBox2D.wheel_joint(handle, native_body(first).id, native_body(second).id,
+        first_anchor.x, first_anchor.y, second_anchor.x, second_anchor.y, axis.x, axis.y,
+        enable_spring, hertz.to_f32, damping.to_f32,
+        enable_limit, lower_translation.to_f32, upper_translation.to_f32,
+        enable_motor, max_motor_torque.to_f32, motor_speed.to_f32, collide_connected)
+      register_joint(id, first, second, first_anchor, second_anchor, "wheel")
+    end
+
+    # Drives *second* toward a target linear/angular offset in *first*'s frame with bounded force/torque.
+    def motor_joint(first : Body, second : Body, *, linear_offset = Vec2.zero, angular_offset : Number = 0_f32,
+                    max_force : Number = 10_f32, max_torque : Number = 10_f32, correction_factor : Number = 0.3_f32,
+                    collide_connected : Bool = false) : Joint
+      unless first != second && linear_offset.finite? && angular_offset.to_f32.finite?
+        raise ArgumentError.new("Invalid motor joint")
+      end
+      id = GarnetBox2D.motor_joint(handle, native_body(first).id, native_body(second).id,
+        linear_offset.x, linear_offset.y, angular_offset.to_f32,
+        max_force.to_f32, max_torque.to_f32, correction_factor.to_f32, collide_connected)
+      register_joint(id, first, second, Vec2.zero, Vec2.zero, "motor")
+    end
+
+    private def register_joint(id : UInt64, first : Body, second : Body, anchor_a : Vec2, anchor_b : Vec2, kind : String) : Joint
+      raise Error.new("Box2D could not create #{kind} joint") if id == 0
+      @next_joint += 1
+      joint = Joint.new(@identity, @next_joint)
+      @joints[joint] = NativeJoint.new(id, first, second, anchor_a, anchor_b)
       joint
     end
 
@@ -883,3 +983,4 @@ module Garnet::Physics
 end
 
 require "./garnet-physics/task_system"
+require "./garnet-physics/debug_draw"
